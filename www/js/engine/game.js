@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   players: 2,          // 2..4 (human + computer opponents)
   target: 100,         // target score, 0 = single hand
   aceInHand: 15,       // value of an Ace left in hand (1 or 15)
+  scoring: 'table',    // 'table': cards you laid down count for you, cards left in hand count against you | 'classic': winner collects the others' hands
   meldOut: false,      // variant: may go out by melding/laying off every card (no final discard needed)
   difficulty: 'medium' // easy | medium | hard
 });
@@ -27,6 +28,7 @@ export function newGame(opts = {}, names = {}) {
       name: i === 0 ? names.human || 'You' : (names[chars[i - 1]] || chars[i - 1]),
       character: i === 0 ? null : chars[i - 1],
       hand: [], score: 0, handsWon: 0,
+      tablePts: 0,            // value of the cards this player has laid down this hand
       melded: false,          // has laid down at least one meld this hand
       meldedBeforeTurn: false // had melded before the current turn started (for "going rummy")
     });
@@ -57,7 +59,7 @@ export function startHand(state) {
   state.reshuffles = 0;
   state.idle = 0;
   state.result = null;
-  for (const p of state.players) { p.hand = []; p.melded = false; p.meldedBeforeTurn = false; }
+  for (const p of state.players) { p.hand = []; p.tablePts = 0; p.melded = false; p.meldedBeforeTurn = false; }
   for (let r = 0; r < HAND_SIZE; r++) {
     for (let k = 1; k <= n; k++) state.players[(state.dealer + k) % n].hand.push(state.stock.pop());
   }
@@ -159,6 +161,7 @@ export function meld(state, p, ids) {
   const m = { id: state.nextMeldId++, type: chk.meld.type, cards: chk.meld.cards, aceHigh: chk.meld.aceHigh, owner: p };
   state.melds.push(m);
   pl.melded = true;
+  pl.tablePts += ids.reduce((a, c) => a + cardPoints(c, aceVal(state)), 0);
   state.idle = 0;
   const events = [{ t: 'meld', p, meldId: m.id, cards: [...m.cards] }];
   if (pl.hand.length === 0) events.push(...goOut(state, p));
@@ -182,6 +185,7 @@ export function layoff(state, p, meldId, ids) {
   if (!chk.ok) return chk;
   const pl = state.players[p];
   pl.hand = pl.hand.filter((c) => !ids.includes(c));
+  pl.tablePts += ids.reduce((a, c) => a + cardPoints(c, aceVal(state)), 0);
   chk.meld.cards = chk.ext.cards;
   chk.meld.aceHigh = chk.ext.aceHigh;
   state.idle = 0;
@@ -225,31 +229,45 @@ function endTurn(state) {
   return [{ t: 'turn', p: state.current }];
 }
 
-function endHandDrawn(state) {
+/** Apply a finished hand's points. `winner` is null for a drawn hand. */
+function settle(state, winner, rummy) {
+  const table = state.settings.scoring !== 'classic';
+  const left = state.players.map((x, i) => handPoints(state, i));
+  const tbl = state.players.map((x) => x.tablePts);
+  let deltas;
+  if (table) {
+    deltas = state.players.map((x, i) => tbl[i] - left[i]);
+    if (rummy && winner != null) deltas[winner] += tbl[winner]; // going rummy doubles what you laid down
+  } else {
+    deltas = state.players.map(() => 0);
+    if (winner != null) {
+      const base = left.reduce((a, b, i) => a + (i === winner ? 0 : b), 0);
+      deltas[winner] = rummy ? base * 2 : base;
+    }
+  }
+  state.players.forEach((x, i) => { x.score += deltas[i]; });
+  if (winner != null) state.players[winner].handsWon++;
   state.phase = 'handOver';
-  state.result = { winner: null, draw: true, rummy: false, gained: 0, handPoints: state.players.map(() => 0) };
-  return [{ t: 'handOver', draw: true }];
-}
-
-function goOut(state, p) {
-  const pl = state.players[p];
-  const rummy = !pl.meldedBeforeTurn; // everything laid down in a single turn, no earlier melds
-  const handPts = state.players.map((x, i) => (i === p ? 0 : handPoints(state, i)));
-  const base = handPts.reduce((a, b) => a + b, 0);
-  const gained = rummy ? base * 2 : base;
-  pl.score += gained;
-  pl.handsWon++;
-  state.phase = 'handOver';
-  state.result = { winner: p, draw: false, rummy, gained, base, handPoints: handPts };
-  const events = [{ t: 'out', p, rummy, gained }];
+  state.result = { winner, draw: winner == null, rummy, mode: table ? 'table' : 'classic', deltas, table: tbl, handPoints: left, gained: winner == null ? 0 : deltas[winner] };
+  const events = [];
   const target = state.settings.target;
   if (target === 0) finishGame(state);
-  else if (pl.score >= target || state.players.some((x) => x.score >= target)) {
+  else if (state.players.some((x) => x.score >= target)) {
     const top = Math.max(...state.players.map((x) => x.score));
-    const leaders = state.players.filter((x) => x.score === top);
-    if (leaders.length === 1) finishGame(state);
+    if (state.players.filter((x) => x.score === top).length === 1) finishGame(state);
   }
   if (state.over) events.push({ t: 'gameOver', winner: state.winner });
+  return events;
+}
+
+function endHandDrawn(state) {
+  return [{ t: 'handOver', draw: true }, ...settle(state, null, false)];
+}
+function goOut(state, p) {
+  const rummy = !state.players[p].meldedBeforeTurn; // everything laid down in a single turn, no earlier melds
+  const events = [{ t: 'out', p, rummy }];
+  events.push(...settle(state, p, rummy));
+  events[0].gained = state.result.gained;
   return events;
 }
 
@@ -257,8 +275,8 @@ function finishGame(state) {
   const top = Math.max(...state.players.map((x) => x.score));
   const leaders = state.players.filter((x) => x.score === top);
   state.over = true;
-  state.winner = leaders[0].id; // ties are impossible when target>0 (play on); single-hand ties -> hand winner
-  if (state.settings.target === 0 && state.result?.winner != null) state.winner = state.result.winner;
+  state.winner = leaders[0].id; // ties are impossible when target>0 (play on)
+  if (state.settings.target === 0) state.winner = leaders.length === 1 ? leaders[0].id : (state.result?.winner ?? leaders[0].id);
   state.phase = 'gameOver';
 }
 

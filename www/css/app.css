@@ -242,7 +242,7 @@ canvas.confetti { position: absolute; inset: 0; width: 100%; height: 100%; point
 .rrow { padding: calc(var(--u) * 2); border-radius: calc(var(--u) * 2.5); background: rgba(0, 0, 0, .25); }
 .rrow.w { background: linear-gradient(90deg, rgba(255, 210, 26, .3), rgba(0, 0, 0, .2)); outline: calc(var(--u) * .4) solid rgba(255, 210, 26, .7); }
 .rrow .top { display: flex; align-items: center; justify-content: space-between; font-family: var(--disp); font-size: calc(var(--u) * 4.2); letter-spacing: .03em; }
-.rrow .top .tot { color: var(--accent); } .rrow .top .gain { color: #7dff9a; margin-left: .5em; }
+.rrow .top .tot { color: var(--accent); } .rrow .top .gain { color: #7dff9a; margin-left: .5em; } .rrow .top .gain.neg { color: #ff8a8a; } .rrow .sub { font-size: .8em; opacity: .8; margin: .2em 0 .4em; }
 .rrow .cards { display: flex; margin-top: calc(var(--u) * 1.5); min-height: calc(var(--u) * 11); }
 .rrow .cards .xc { width: calc(var(--u) * 8); height: calc(var(--u) * 11.2); margin-left: calc(var(--u) * -3.2); font-size: calc(var(--u) * 2.2); } .rrow .cards .xc:first-child { margin-left: 0; }
 .rrow .cards .nocards { font-weight: 800; opacity: .75; align-self: center; font-size: calc(var(--u) * 3.3); }

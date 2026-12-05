@@ -75,7 +75,7 @@ test('candidateMelds covers sub-runs and 4-sets', () => {
 });
 
 function rig(hands, discardTop, stock = []) {
-  const g = newGame({ players: hands.length, seed: 1 });
+  const g = newGame({ players: hands.length, seed: 1, scoring: 'classic' });
   g.players.forEach((p, i) => (p.hand = hands[i]));
   g.discard = [discardTop];
   g.stock = stock.length ? stock : [C('2C'), C('3C'), C('4C'), C('5C'), C('6C'), C('7C'), C('8C')];
@@ -273,4 +273,18 @@ test('deep pick refused when the chosen card is unusable', () => {
   st.players[p].hand = [0, 14, 28, 3, 17, 31, 45];
   st.discard = [12, 1, 2];
   assert.equal(draw(st, p, 'discard', 0).error, 'cannotUse');
+});
+
+test('table scoring: laid-down cards score for you, cards left in hand count against you', () => {
+  const g = rig([ids('4H 5H 6H 9S 9D 9C'), ids('KD 2D 8C'), ids('AS 3S')], C('AD'), ids('JC 3C'));
+  g.settings.scoring = 'table'; g.settings.target = 0;
+  g.players[1].tablePts = 20; // opponent 1 had laid 20 down earlier
+  assert.ok(draw(g, 0, 'stock').ok);
+  assert.ok(meld(g, 0, ids('4H 5H 6H')).ok);
+  assert.ok(meld(g, 0, ids('9S 9D 9C')).ok);
+  assert.ok(discard(g, 0, C('3C')).ok);
+  assert.equal(g.result.mode, 'table');
+  assert.equal(g.result.rummy, true);
+  assert.deepEqual(g.result.deltas, [60, 0, -20]); // 30 doubled for rummy; 20-20; 0-20
+  assert.deepEqual(g.players.map((p) => p.score), [60, 0, -20]);
 });

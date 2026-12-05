@@ -3,7 +3,7 @@ import { storage } from './native.js';
 export const DEFAULT_PREFS = {
   sfx: true, music: true, voices: true, haptics: true,
   fourColor: false, autoSort: true, sortMode: 'suit', speed: 'normal',
-  opponents: 2, difficulty: 'medium', target: 100, aceInHand: 15, meldOut: false,
+  opponents: 2, difficulty: 'medium', target: 100, aceInHand: 15, scoring: 'table', meldOut: false,
   playerName: 'You', seenHelp: false
 };
 export const DEFAULT_STATS = { games: 0, wins: 0, hands: 0, handsWon: 0, rummies: 0, points: 0, streak: 0, bestStreak: 0, bestHand: 0, byDifficulty: {} };

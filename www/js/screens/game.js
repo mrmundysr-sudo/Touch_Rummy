@@ -41,7 +41,7 @@ export class GameScreen {
   // ------------------------------------------------------------------ lifecycle
   startNew() {
     const s = this.state = newGame({
-      players: prefs.opponents + 1, target: prefs.target, aceInHand: prefs.aceInHand, meldOut: prefs.meldOut, difficulty: prefs.difficulty
+      players: prefs.opponents + 1, target: prefs.target, scoring: prefs.scoring, aceInHand: prefs.aceInHand, meldOut: prefs.meldOut, difficulty: prefs.difficulty
     }, { human: prefs.playerName || 'You', boy: character('boy').name, girl: character('girl').name, dog: character('dog').name });
     this.order = []; this.selected = []; this.sortMode = prefs.sortMode;
     this.gameStats = { counted: false };
@@ -315,16 +315,18 @@ export class GameScreen {
     return new Promise((resolve) => {
       const rows = st.players.map((P, i) => {
         const won = !res.draw && res.winner === i;
+        const d = res.deltas[i];
         const cards = P.hand.length ? h('div.cards', {}, miniCards(P.hand)) : h('div.cards', {}, h('span.nocards', {}, won ? 'Went out — no cards left!' : 'No cards'));
         return h('div.rrow' + (won ? '.w' : ''), {},
           h('div.top', {}, h('span', {}, `${P.name}${won ? ' ★' : ''}`),
-            h('span', {}, won ? h('span.gain', {}, `+${res.gained}`) : (!res.draw && res.handPoints[i] ? h('span', { style: { opacity: .8, fontSize: '.8em' } }, `${res.handPoints[i]} pts left`) : ''), ' ', h('span.tot', {}, ` ${P.score}`))),
+            h('span', {}, d ? h('span.gain' + (d < 0 ? '.neg' : ''), {}, `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)}`) : '', ' ', h('span.tot', {}, ` = ${P.score}`))),
+          res.mode === 'table' ? h('div.sub', {}, `Laid down ${res.table[i]}${res.handPoints[i] ? ` · ${res.handPoints[i]} left in hand` : ''}`) : (!won && res.handPoints[i] ? h('div.sub', {}, `${res.handPoints[i]} left in hand`) : null),
           cards);
       });
       const title = res.draw ? 'Hand Drawn' : (st.over ? (st.winner === 0 ? 'You Win!' : `${st.players[st.winner].name} Wins`) : (res.winner === 0 ? 'Hand Won!' : 'Hand Over'));
       const body = h('div.center', {},
         res.rummy ? h('div.badge-rummy', {}, 'RUMMY! DOUBLE POINTS') : null,
-        res.draw ? h('p', {}, 'The stock ran out twice with nobody going out. Nobody scores this hand.') : null,
+        res.draw ? h('p', {}, res.mode === 'table' ? 'The stock ran out with nobody going out. Cards laid down count for you, cards left in hand count against you.' : 'The stock ran out twice with nobody going out. Nobody scores this hand.') : null,
         h('div.result-grid', {}, rows),
         h('p', { style: { marginTop: 'calc(var(--u)*2)', fontSize: '.85em', opacity: .8 } },
           st.over ? '' : (st.settings.target ? `First to ${st.settings.target} wins` : 'Single hand match')));

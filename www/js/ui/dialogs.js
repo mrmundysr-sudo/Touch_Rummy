@@ -32,8 +32,8 @@ export function openHelp(onClose) {
       h('p', {}, 'Once someone goes out the hand is over — nobody else can meld or lay off.'),
       h('h3', {}, 'Scoring'),
       h('table.ptable', {}, h('tbody', {}, h('tr', {}, h('td', {}, 'Ace'), h('td', {}, `1 or 15`)), h('tr', {}, h('td', {}, 'King, Queen, Jack'), h('td', {}, '10')), h('tr', {}, h('td', {}, '2 – 10'), h('td', {}, '5')))),
-      h('p', {}, 'The winner scores the total of all cards left in the other players’ hands.'),
-      h('h3', {}, 'Going Rummy'), h('p', {}, 'Lay down every card in a single turn without having made any earlier meld that hand and you go ', h('b', {}, 'rummy'), ' — double points!')) },
+      h('p', {}, 'Every card you lay down (melds and lay-offs) scores for you. Every card left in your hand when the hand ends counts against you. Everyone’s hand total is added to their score. (Switch to Classic scoring in Settings to have the winner collect the other players’ hands instead.)'),
+      h('h3', {}, 'Going Rummy'), h('p', {}, 'Lay down every card in a single turn without having made any earlier meld that hand and you go ', h('b', {}, 'rummy'), ' — double what you laid down!')) },
     { title: 'Touch Controls', body: () => h('div', {},
       h('ul', {},
         h('li', {}, h('b', {}, 'Tap'), ' a card to select it — tap again to deselect. Select several to meld.'),
@@ -89,6 +89,7 @@ export function openSettings(app, inGame) {
     row('Game speed', null, seg('speed', [['normal', 'Normal'], ['fast', 'Fast']])),
     h('h3', { style: { marginTop: 'calc(var(--u)*3)' } }, 'Rules for new games'),
     row('Target score', 'Hands are played until someone reaches it', seg('target', [[50, '50'], [100, '100'], [200, '200'], [300, '300'], [0, '1 hand']])),
+    row('Scoring', 'Table: laid-down cards score, cards left in hand cost you. Classic: winner takes the others’ hands', seg('scoring', [['table', 'Table'], ['classic', 'Classic']])),
     row('Ace left in hand', 'Value of an unplayed Ace', seg('aceInHand', [[15, '15'], [1, '1']])),
     row('Go out by melding all cards', 'Variant: no final discard needed', sw('meldOut')),
     h('div', { style: { marginTop: 'calc(var(--u)*3)', textAlign: 'center', opacity: .6, fontSize: '.8em' } }, `${t('appName', 'Touch Rummy')} v${APP_VERSION}`));
