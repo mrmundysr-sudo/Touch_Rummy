@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#2f6b4a;display:flex;flex-wrap:wrap;gap:8px;padding:8px">
+<script type="module">
+import { proceduralFace } from '../../www/js/ui/cardart.js';
+import { parseCode } from '../../www/js/engine/cards.js';
+for (const c of ['AS','7H','TD','8C','JH','QS','KD','9C']) { const i = new Image(); i.src = proceduralFace(parseCode(c), location.hash === '#4'); i.style.width = '230px'; document.body.appendChild(i); }
+</script>

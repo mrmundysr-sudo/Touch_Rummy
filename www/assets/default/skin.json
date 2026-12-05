@@ -1,0 +1,102 @@
+{
+  "name": "Touch Rummy (default skin)",
+  "version": 1,
+  "theme": {
+    "accent": "#ffd21a",
+    "green": "#22c55e",
+    "purple": "#8b5cf6",
+    "pink": "#f43f8e",
+    "orange": "#f97316",
+    "ink": "#1a1020",
+    "playerColors": ["#22c55e", "#8b5cf6", "#f43f8e", "#f97316"]
+  },
+  "text": {
+    "appName": "Touch Rummy",
+    "tagline": "Classic rummy, one touch at a time"
+  },
+  "images": {
+    "splash": "img/bg_splash.jpg",
+    "logo": "img/logo.png",
+    "win": "img/bg_win.jpg",
+    "loss": "img/bg_loss.jpg",
+    "cardBack": "img/card_back.png",
+    "bubble": "img/bubble.png",
+    "bubbleRight": "img/bubble_right.png",
+    "bubbleDown": "img/bubble_down.png",
+    "oppBtn1": "img/btn_opp_1.png",
+    "oppBtn2": "img/btn_opp_2.png",
+    "oppBtn3": "img/btn_opp_3.png",
+    "icon": "img/icon.png",
+    "charBoy": "img/char_boy.png",
+    "charGirl": "img/char_girl.png",
+    "charDog": "img/char_dog.png",
+    "scene1": "img/scene_opp1.jpg",
+    "scene2": "img/scene_opp2.jpg",
+    "scene3": "img/scene_opp3.jpg"
+  },
+  "cards": {
+    "enabled": false,
+    "pattern": "img/cards/{code}.png"
+  },
+  "fonts": {
+    "display": "fonts/LilitaOne-Regular.ttf",
+    "body": "fonts/Nunito-Variable.ttf"
+  },
+  "characters": {
+    "boy":  { "name": "Max",     "image": "charBoy",  "yes": "boy_yes",  "ohno": "boy_ohno" },
+    "girl": { "name": "Zoe",     "image": "charGirl", "yes": "girl_yes", "ohno": "girl_ohno" },
+    "dog":  { "name": "Biscuit", "image": "charDog",  "yes": "dog_yes",  "ohno": "dog_ohno" }
+  },
+  "scenes": {
+    "1": {
+      "image": "scene1", "tableTop": 0.543, "maxShift": 0.10,
+      "seats": [
+        { "character": "boy",
+          "bubble": { "x": 0.24, "y": 0.2, "w": 0.345, "trail": "right" },
+          "glow":   { "x": 0.5582, "y": 0.2302, "r": 0.34 },
+          "tag":    { "x": 0.56, "y": 0.47 } }
+      ]
+    },
+    "2": {
+      "image": "scene2", "tableTop": 0.655, "maxShift": 0.12,
+      "seats": [
+        { "character": "boy",
+          "bubble": { "x": 0.22, "y": 0.135, "w": 0.30, "trail": "left" },
+          "glow":   { "x": 0.2519, "y": 0.3776, "r": 0.26 },
+          "tag":    { "x": 0.25, "y": 0.60 } },
+        { "character": "girl",
+          "bubble": { "x": 0.78, "y": 0.135, "w": 0.30, "trail": "right" },
+          "glow":   { "x": 0.7788, "y": 0.3992, "r": 0.26 },
+          "tag":    { "x": 0.77, "y": 0.60 } }
+      ]
+    },
+    "3": {
+      "image": "scene3", "tableTop": 0.615, "maxShift": 0.12,
+      "seats": [
+        { "character": "boy",
+          "bubble": { "x": 0.16, "y": 0.225, "w": 0.27, "trail": "left" },
+          "glow":   { "x": 0.1483, "y": 0.4617, "r": 0.20 },
+          "tag":    { "x": 0.15, "y": 0.575 } },
+        { "character": "dog",
+          "bubble": { "x": 0.50, "y": 0.255, "w": 0.27, "trail": "down" },
+          "glow":   { "x": 0.5021, "y": 0.4530, "r": 0.20 },
+          "tag":    { "x": 0.50, "y": 0.575 } },
+        { "character": "girl",
+          "bubble": { "x": 0.84, "y": 0.210, "w": 0.27, "trail": "right" },
+          "glow":   { "x": 0.8425, "y": 0.4524, "r": 0.20 },
+          "tag":    { "x": 0.85, "y": 0.575 } }
+      ]
+    }
+  },
+  "audio": {
+    "click": "audio/click.wav", "select": "audio/select.wav", "cardDraw": "audio/card_draw.wav",
+    "cardPlace": "audio/card_place.wav", "shuffle": "audio/shuffle.wav", "deal": "audio/deal.wav",
+    "meld": "audio/meld.wav", "layoff": "audio/layoff.wav", "ping": "audio/ping.wav", "hint": "audio/hint.wav",
+    "error": "audio/error.wav", "rummy": "audio/rummy.wav", "win": "audio/win.wav", "loss": "audio/loss.wav",
+    "opp": "audio/opp.wav",
+    "boy_yes": "audio/boy_yes.wav", "boy_ohno": "audio/boy_ohno.wav",
+    "girl_yes": "audio/girl_yes.wav", "girl_ohno": "audio/girl_ohno.wav",
+    "dog_yes": "audio/dog_yes.wav", "dog_ohno": "audio/dog_ohno.wav",
+    "music": "audio/music_loop.wav"
+  }
+}

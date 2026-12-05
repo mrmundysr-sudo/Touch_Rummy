@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8"><title>Touch Rummy - procedural card art preview</title>
+<body style="margin:0;background:#2f6b4a;display:flex;flex-wrap:wrap;gap:6px;padding:6px">
+<script type="module">
+import { proceduralFace } from '../../www/js/ui/cardart.js';
+const four = location.hash === '#4';
+for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) {
+  const i = new Image(); i.src = proceduralFace(s * 13 + r - 1, four); i.style.width = '125px'; document.body.appendChild(i);
+}
+</script>
