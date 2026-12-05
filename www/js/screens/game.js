@@ -3,7 +3,7 @@ import { prefs, stats, saveStats, saveGame, clearSavedGame, setPref } from '../c
 import { imageUrl, sceneConfig, character, cardFaceUrl, cardBackUrl, skin, t } from '../core/assets.js';
 import { sfx } from '../core/audio.js';
 import { haptic } from '../core/native.js';
-import { newGame, draw, meld, layoff, discard, nextHand, checkMeld, checkLayoff, checkDiscard, canDrawStock, stockLeft, handPoints } from '../engine/game.js';
+import { newGame, draw, meld, layoff, discard, nextHand, checkMeld, checkLayoff, checkDiscard, canTakeDiscard, canDrawStock, stockLeft, handPoints } from '../engine/game.js';
 import { chooseDraw, planPlay, hint } from '../engine/ai.js';
 import { cardName, cardPoints, rankOf, suitOf, sortByRank, sortBySuit, RANK_NAMES, SUIT_NAMES } from '../engine/cards.js';
 import { smartOrder } from '../engine/melds.js';
@@ -21,6 +21,8 @@ const REASONS = {
   meldFirst: 'Lay down a meld of your own first',
   illegalLayoff: 'That card doesn’t fit that meld',
   sameCard: 'You can’t discard the card you just took',
+  mustPlay: 'Meld or lay off the card you picked up first',
+  cannotUse: 'You couldn’t use that card right away',
   notYourTurn: 'Wait for your turn',
   notDrawPhase: 'You already drew this turn'
 };
@@ -31,7 +33,7 @@ export class GameScreen {
     this.root = $('#screen-game');
     this.state = null; this.order = []; this.selected = []; this.sortMode = prefs.sortMode || 'suit';
     this.busy = false; this.token = 0; this.holdTop = false; this.lastCounts = [];
-    this.hintTimer = 0; this.hintIds = []; this.hintPile = null; this.hintMeld = null;
+    this.pick = null; this.hintTimer = 0; this.hintIds = []; this.hintPile = null; this.hintMeld = null;
     this.drag = null; this.meldEls = new Map(); this.handEls = new Map(); this.seatEls = [];
     this.arriving = new Set(); this.freshMelds = new Set(); this.melds = [];
   }
@@ -75,7 +77,7 @@ export class GameScreen {
     this.meldsEl = h('div#melds', {}, this.meldsInner = h('div.inner'));
     this.statusEl = h('div#status', {}, h('span'));
     this.stockEl = h('div.pile.stock', { 'aria-label': 'Stock pile', onclick: () => this.onStock() }, h('div.stack'), h('div.lbl', {}, 'DRAW'));
-    this.discardEl = h('div.pile.discardp', { 'aria-label': 'Discard pile', onclick: () => this.onDiscardPile() }, h('div.stack'), h('div.lbl', {}, 'DISCARD'));
+    this.discardEl = h('div.pile.discardp', { 'aria-label': 'Discard pile', onclick: (e) => this.onDiscardPile(e) }, h('div.stack'), h('div.lbl', {}, 'DISCARD'));
     this.pilesEl = h('div#piles', {}, this.stockEl, this.discardEl);
     this.btnSort = h('button.abtn.ab-sort', { onclick: () => this.onSort() });
     this.btnHint = h('button.abtn.ab-hint', { onclick: () => this.onHint() }, h('span', { html: icon('hint') }), 'Hint');
@@ -390,17 +392,33 @@ export class GameScreen {
     this.stockEl.classList.toggle('empty', n === 0);
     let badge = this.stockEl.querySelector('.badge'); if (!badge) { badge = h('div.badge'); this.stockEl.append(badge); }
     badge.textContent = String(left); badge.style.display = left ? '' : 'none';
-    // discard
+    // discard: every card stays visible in a fan; the stock nudges left when the run gets long
     const dst = this.discardEl.querySelector('.stack'); dst.replaceChildren();
     const pile = this.holdTop ? st.discard.slice(0, -1) : st.discard;
-    const show = pile.slice(-3);
-    show.forEach((id, i) => {
-      const off = show.length - 1 - i;
-      const c = h('div', { style: { transform: `translate(${off * -0.9}px, ${off * -1.3}px) rotate(${(i - 1) * 1.5}deg)` } }, cardEl(id));
-      dst.append(c);
+    const L = this.L, u = L.u, pcw = L.piles.cw, pch = L.piles.ch, N = pile.length;
+    const R = L.Ws - u * 2, stock0 = (L.Ws - (2 * pcw + 9 * u)) / 2;
+    let sL = stock0, gap = 9 * u, step = pcw * 0.5;
+    const over = () => sL + pcw + gap + pcw + Math.max(0, N - 1) * step - R;
+    if (N > 1) {
+      let o = over(); if (o > 0) step = Math.max(pcw * 0.3, step - o / (N - 1));
+      o = over(); if (o > 0) gap -= Math.min(o, 6 * u);
+      o = over(); if (o > 0) sL -= Math.min(o, sL - u * 2);
+      o = over(); if (o > 0) step = Math.max(5, step - o / (N - 1));
+    }
+    const fanL = sL + pcw + gap, fanW = pcw + Math.max(0, N - 1) * step;
+    this.stockEl.style.left = sL + 'px';
+    this.discardEl.style.left = fanL + 'px';
+    this.discardEl.style.width = fanW + 'px';
+    const myDraw = st.current === 0 && !this.busy && st.phase === 'draw' && !this.holdTop;
+    if (!myDraw || this.pick >= N) this.pick = null;
+    pile.forEach((id, i) => {
+      const cls = ['dc'];
+      if (this.pick != null && i >= this.pick) cls.push('sel');
+      if (myDraw && !canTakeDiscard(st, 0, i)) cls.push('no');
+      dst.append(h('div', { class: cls.join(' '), 'data-i': String(i), style: { left: i * step + 'px', width: pcw + 'px', height: pch + 'px', zIndex: i + 1 } }, cardEl(id)));
     });
-    this.discardEl.classList.toggle('empty', pile.length === 0);
-    this.discardEl.dataset.top = pile.length ? pile[pile.length - 1] : '';
+    this.discardEl.classList.toggle('empty', N === 0);
+    this.discardEl.dataset.top = N ? pile[N - 1] : '';
     const mine = st.current === 0 && !this.busy && st.phase === 'draw';
     this.stockEl.classList.toggle('pulse', mine || this.hintPile === 'stock');
     this.discardEl.classList.toggle('pulse', (mine && pile.length > 0 && !this.holdTop) || this.hintPile === 'discard');
@@ -542,7 +560,8 @@ export class GameScreen {
     const st = this.state;
     if (dealing) return;
     if (st.current !== 0) { this.setStatus(`${st.players[st.current].name} is playing…`); return; }
-    if (st.phase === 'draw') this.setStatus('Your turn — draw a card', true);
+    if (st.phase === 'draw') this.setStatus('Your turn — draw, or tap any discard', true);
+    else if (st.mustPlay != null && st.players[0].hand.includes(st.mustPlay)) this.setStatus(`Play the ${this.shortName(st.mustPlay)} in a meld first`, true);
     else if (st.melds.length === 0 && !st.players[0].melded) this.setStatus('Meld sets or runs, then discard one', true);
     else this.setStatus('Meld, lay off, then discard to finish', true);
   }
@@ -558,12 +577,23 @@ export class GameScreen {
     if (!canDrawStock(st)) return this.err('The stock is empty — take the top discard');
     await this.humanDraw('stock');
   }
-  async onDiscardPile() {
+  async onDiscardPile(e) {
     const st = this.state;
     if (st.current !== 0 || this.busy) return;
     if (st.phase === 'draw') {
-      if (!st.discard.length) return this.err('The discard pile is empty');
-      return this.humanDraw('discard');
+      const n = st.discard.length;
+      if (!n) return this.err('The discard pile is empty');
+      const dc = e?.target?.closest?.('.dc');
+      const idx = dc ? +dc.dataset.i : n - 1;
+      if (idx === n - 1) return this.humanDraw('discard', idx);
+      const name = this.shortName(st.discard[idx]);
+      if (!canTakeDiscard(st, 0, idx)) return this.err(`You can’t use the ${name} right away`);
+      if (this.pick !== idx) {
+        this.pick = idx; this.renderPiles(); sfx('ping', { vol: .4 });
+        return toast(`Take ${n - idx} cards — you must play the ${name} this turn. Tap again to confirm`, 2600);
+      }
+      this.pick = null;
+      return this.humanDraw('discard', idx);
     }
     if (this.selected.length === 1) return this.humanDiscard(this.selected[0]);
     this.err(this.selected.length ? 'Select just one card to discard' : 'Select a card to discard');
@@ -599,23 +629,31 @@ export class GameScreen {
   }
 
   // ------------------------------------------------------------------ human actions
-  async humanDraw(from) {
+  async humanDraw(from, idx) {
     const st = this.state;
-    const srcRect = this.pileRect(from === 'discard' ? this.discardEl : this.stockEl);
-    const r = draw(st, 0, from);
+    let srcRects;
+    if (from === 'discard') {
+      const els = [...this.discardEl.querySelectorAll('.dc')];
+      const start = idx ?? st.discard.length - 1;
+      srcRects = els.slice(start).map((el) => el.getBoundingClientRect());
+    } else srcRects = [this.pileRect(this.stockEl)];
+    const r = draw(st, 0, from, idx);
     if (!r.ok) return this.err(REASONS[r.error] || 'You can’t do that now');
-    this.busy = true; this.clearHint();
+    this.busy = true; this.clearHint(); this.pick = null;
     if (r.events.some((e) => e.t === 'reshuffle')) { toast('Stock empty — shuffling the discard pile', 1800); sfx('shuffle'); }
     sfx('cardDraw'); haptic('light');
-    const id = r.card;
-    this.arriving = new Set([id]);
+    const ids = r.cards, id = r.card;
+    this.arriving = new Set(ids);
     this.syncOrder(); this.render();
-    const el = this.handEls.get(id);
-    if (el) await this.fly(srcRect, el.getBoundingClientRect(), id, { faceUp: true, ms: 360 });
+    await Promise.all(ids.map((cid, k) => {
+      const el = this.handEls.get(cid);
+      return el ? this.fly(srcRects[k] || srcRects[0], el.getBoundingClientRect(), cid, { faceUp: true, ms: 360, delay: k * 70 }) : null;
+    }));
     this.arriving.clear(); this.busy = false;
     this.render(); this.showTurnState(); this.persist();
     if (from === 'discard') { this.selected = []; }
-    this.setStatus(from === 'discard' ? `You took the ${this.shortName(id)} — meld, lay off or discard` : 'Meld, lay off, then discard to finish', true);
+    if (ids.length > 1) this.setStatus(`Play the ${this.shortName(id)} in a meld first`, true);
+    else this.setStatus(from === 'discard' ? `You took the ${this.shortName(id)} — meld, lay off or discard` : 'Meld, lay off, then discard to finish', true);
   }
 
   async humanDiscard(id, fromRect) {
@@ -826,7 +864,10 @@ export class GameScreen {
 
   // ------------------------------------------------------------------ animation helpers
   stageRect() { return this.app.stage.getBoundingClientRect(); }
-  pileRect(el) { return el.querySelector('.stack').getBoundingClientRect(); }
+  pileRect(el) {
+    if (el === this.discardEl) { const last = [...el.querySelectorAll('.dc')].pop(); if (last) return last.getBoundingClientRect(); }
+    return el.querySelector('.stack').getBoundingClientRect();
+  }
   seatRect(p) {
     const S = this.seatEls[p], sr = this.stageRect();
     const w = this.L.piles.cw * 0.7, hh = w * 1.4;

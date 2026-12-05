@@ -247,3 +247,30 @@ for (const diff of ['easy', 'medium', 'hard']) {
     assert.ok(hands > 200);
   });
 }
+
+test('deep discard pick takes every card above and the chosen card must be melded', () => {
+  const st = newGame({ players: 2, seed: 7 });
+  const p = st.current;
+  // hand has 7C 8C, discard pile (bottom->top): 9C, KD, 2S
+  st.players[p].hand = [6 + 26, 7 + 26, 0, 14, 15, 30, 40]; // 7C 8C + fillers (ids: clubs=suit 2)
+  const nineC = 8 + 26, kd = 12 + 13 + 13 * 0, twoS = 1;
+  st.discard = [nineC, 25, twoS];
+  assert.equal(draw(st, p, 'discard', 5).ok, false); // out of range
+  const r = draw(st, p, 'discard', 0);
+  assert.ok(r.ok);
+  assert.equal(r.cards.length, 3);
+  assert.equal(st.discard.length, 0);
+  assert.equal(st.mustPlay, nineC);
+  assert.equal(discard(st, p, 0).error, 'mustPlay');
+  const m = meld(st, p, [6 + 26, 7 + 26, nineC]);
+  assert.ok(m.ok);
+  assert.ok(discard(st, p, 0).ok);
+});
+
+test('deep pick refused when the chosen card is unusable', () => {
+  const st = newGame({ players: 2, seed: 3 });
+  const p = st.current;
+  st.players[p].hand = [0, 14, 28, 3, 17, 31, 45];
+  st.discard = [12, 1, 2];
+  assert.equal(draw(st, p, 'discard', 0).error, 'cannotUse');
+});

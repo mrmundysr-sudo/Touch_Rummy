@@ -17,7 +17,7 @@ export function openHelp(onClose) {
       h('p', {}, 'Make ', h('b', {}, 'melds'), ' — sets and runs — lay them on the table, and finish by discarding your last card. When someone goes out, the others add up the cards left in their hands and the winner scores that total.'),
       h('p', {}, 'Play several hands until someone reaches the target score (100 by default).')) },
     { title: 'Your Turn', body: () => h('div', {},
-      h('h3', {}, '1. Draw'), h('p', {}, 'Take the top card of the ', h('b', {}, 'stock'), ' (face-down) or the top card of the ', h('b', {}, 'discard pile'), '.'),
+      h('h3', {}, '1. Draw'), h('p', {}, 'Take the top card of the ', h('b', {}, 'stock'), ' (face-down) or any card in the ', h('b', {}, 'discard pile'), '. Taking a deeper card also takes every card above it, and you must play that card in a meld or lay-off the same turn (tap it twice to confirm).'),
       h('h3', {}, '2. Meld (optional)'), h('p', {}, 'Select 3 or more cards and tap ', h('b', {}, 'Meld'), ' to lay them face-up. You may hold your melds back for strategy.'),
       h('h3', {}, '3. Lay off (optional)'), h('p', {}, 'Add cards from your hand to any meld on the table — yours or an opponent’s — as long as it stays legal. Tap a glowing meld, or drag a card onto it. You can’t lay off until you’ve made a meld of your own.'),
       h('h3', {}, '4. Discard'), h('p', {}, 'End your turn by discarding one card. If you took the discard pile’s top card this turn, you can’t throw that same card back.')) },

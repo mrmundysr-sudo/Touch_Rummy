@@ -1,6 +1,6 @@
 // Standard Rummy rules engine. Pure data in / data out so it can be saved, replayed, tested and simulated.
 import { makeDeck, shuffleInPlace, cardPoints, nextRand } from './cards.js';
-import { classify, extend } from './melds.js';
+import { classify, extend, canLayoff, candidateMelds } from './melds.js';
 
 export const HAND_SIZE = 7;
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -35,7 +35,7 @@ export function newGame(opts = {}, names = {}) {
     v: 1, settings, players, rng: seed | 0,
     dealer: 0, current: 0, phase: 'draw', handNo: 0,
     stock: [], discard: [], melds: [], nextMeldId: 1,
-    takenFromDiscard: null, pickups: players.map(() => []),
+    takenFromDiscard: null, mustPlay: null, pickups: players.map(() => []),
     reshuffles: 0, idle: 0, result: null, winner: null, over: false
   };
   state.dealer = Math.floor(nextRand(state) * settings.players);
@@ -52,6 +52,7 @@ export function startHand(state) {
   state.melds = [];
   state.nextMeldId = 1;
   state.takenFromDiscard = null;
+  state.mustPlay = null;
   state.pickups = state.players.map(() => []);
   state.reshuffles = 0;
   state.idle = 0;
@@ -81,28 +82,52 @@ function reshuffleIfNeeded(state, events) {
 
 export function canDrawStock(state) { return state.stock.length > 0 || (state.reshuffles < 1 && state.discard.length > 1); }
 
-/** Draw phase: from 'stock' or 'discard' (top card only). */
-export function draw(state, p, from) {
+/**
+ * Can the player take discard-pile position `idx` (0 = bottom, length-1 = top)?
+ * Taking a deeper card also takes every card above it, and the chosen card must be melded or
+ * laid off the same turn, so it has to be usable straight away.
+ */
+export function canTakeDiscard(state, p, idx) {
+  const n = state.discard.length;
+  if (!Number.isInteger(idx) || idx < 0 || idx >= n) return false;
+  if (idx === n - 1) return true;
+  const me = state.players[p];
+  const taken = state.discard.slice(idx);
+  const card = taken[0];
+  const hand = me.hand.concat(taken);
+  const spare = (len) => hand.length - len >= 1 || state.settings.meldOut;
+  if (candidateMelds(hand).some((m) => m.cards.includes(card) && spare(m.cards.length))) return true;
+  return me.melded && hand.length >= 2 && state.melds.some((m) => canLayoff(m, [card]));
+}
+
+/** Draw phase: from 'stock', or from 'discard' at position `idx` (default: the top card). */
+export function draw(state, p, from, idx) {
   if (state.phase !== 'draw') return err('notDrawPhase');
   if (state.current !== p) return err('notYourTurn');
   const events = [];
-  let card;
+  let card, cards;
   if (from === 'discard') {
     if (!state.discard.length) return err('discardEmpty');
-    card = state.discard.pop();
-    state.takenFromDiscard = card;
-    state.pickups[p].push(card);
+    if (idx === undefined) idx = state.discard.length - 1;
+    if (!canTakeDiscard(state, p, idx)) return err('cannotUse');
+    cards = state.discard.splice(idx);
+    card = cards[0];
+    if (cards.length === 1) { state.takenFromDiscard = card; state.mustPlay = null; }
+    else { state.takenFromDiscard = null; state.mustPlay = card; }
+    state.pickups[p].push(...cards);
   } else {
     reshuffleIfNeeded(state, events);
     if (!state.stock.length) return err('stockEmpty');
     card = state.stock.pop();
+    cards = [card];
     state.takenFromDiscard = null;
+    state.mustPlay = null;
     state.idle = 0;
   }
-  state.players[p].hand.push(card);
+  state.players[p].hand.push(...cards);
   state.phase = 'play';
-  events.push({ t: 'draw', p, from, card });
-  return { ok: true, card, events };
+  events.push({ t: 'draw', p, from, card, cards });
+  return { ok: true, card, cards, events };
 }
 
 /** After removing `removed` cards the player must still be able to finish the turn with a discard. */
@@ -168,6 +193,7 @@ export function layoff(state, p, meldId, ids) {
 export function checkDiscard(state, p, id) {
   if (state.phase !== 'play' || state.current !== p) return err('notYourTurn');
   if (!state.players[p].hand.includes(id)) return err('notInHand');
+  if (state.mustPlay != null && state.players[p].hand.includes(state.mustPlay)) return err('mustPlay'); // the card picked from deep in the pile must be melded first
   if (id === state.takenFromDiscard) return err('sameCard'); // cannot throw back the card just taken from the discard pile
   return { ok: true };
 }
@@ -194,6 +220,7 @@ function endTurn(state) {
   state.current = (state.current + 1) % n;
   state.phase = 'draw';
   state.takenFromDiscard = null;
+  state.mustPlay = null;
   state.players[state.current].meldedBeforeTurn = state.players[state.current].melded;
   return [{ t: 'turn', p: state.current }];
 }
